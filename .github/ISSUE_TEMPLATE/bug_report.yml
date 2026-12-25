@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in KestraVault doesn't work the way it should.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! A minute of detail here usually saves a round-trip later.
+        (Security vulnerabilities: please **don't** open an issue — see [SECURITY.md](../blob/main/SECURITY.md).)
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: |
+        1. Open a page with …
+        2. Click …
+        3. Expected …, but got …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: KestraVault version
+      description: The commit your server runs (`./kv status`, or `/api/health`), or the commit hash if running from source.
+      placeholder: "sha-1a2b3c4d5e6f"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How are you running it?
+      options:
+        - Home server (apps/web/deploy)
+        - Docker (standalone container / compose)
+        - Desktop app, local workspace
+        - From source (pnpm dev / dev:desktop)
+    validations:
+      required: true
+  - type: dropdown
+    id: provider
+    attributes:
+      label: AI (if AI-related)
+      options:
+        - Not AI-related
+        - Claude subscription token
+        - Anthropic API key
+        - OpenAI (ChatGPT) API key
+        - xAI (Grok) plan or API key
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / screenshots
+      description: |
+        Server logs (`./kv logs`), the browser console, or a screenshot.
+        **Never paste API keys.**

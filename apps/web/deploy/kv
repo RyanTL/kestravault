@@ -1,0 +1,399 @@
+#!/usr/bin/env bash
+# kv: run and update KestraVault web on a home server. See README.md.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+DIR="$(pwd)"
+SERVICE=kestravault
+IMAGE_DEFAULT=ghcr.io/ryantl/kestravault-web
+BAD_FILE=.kv-bad-image # an image that failed to start; auto-update skips it
+DESKTOP_IMAGE_DEFAULT=ghcr.io/ryantl/kestravault-desktop:latest
+DESKTOP_ERR_FILE=.kv-desktop-error # the last installer-fetch problem, logged once
+
+if docker compose version >/dev/null 2>&1; then DC=(docker compose); else DC=(docker-compose); fi
+
+say() { [ "${QUIET:-0}" = 1 ] || echo "$@"; }
+die() { echo "kv: $*" >&2; exit 1; }
+env_get() { [ -f .env ] && grep -E "^$1=" .env | tail -1 | cut -d= -f2- || true; }
+env_set() {
+  touch .env
+  if grep -qE "^$1=" .env; then sed -i.bak "s|^$1=.*|$1=$2|" .env && rm -f .env.bak; else echo "$1=$2" >> .env; fi
+}
+image() { echo "${KV_IMAGE:-$(env_get KV_IMAGE)}"; }
+ref() { local i t; i="$(image)"; t="$(env_get KV_TAG)"; echo "${i:-$IMAGE_DEFAULT}:${t:-latest}"; }
+running_image() {
+  local id; id="$("${DC[@]}" ps -q "$SERVICE" 2>/dev/null || true)"
+  [ -n "$id" ] && docker inspect --format '{{.Image}}' "$id" 2>/dev/null || true
+}
+# data/ belongs to the container's user (uid 1000), so writing there from
+# the host may need sudo. Under rootless Docker that uid is remapped, so run
+# the command inside the rootless user namespace instead (no sudo needed).
+rootless() { docker info -f '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless; }
+as_owner() {
+  if rootless; then
+    XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" dockerd-rootless-setuptool.sh nsenter -- "$@"
+  else
+    "$@" 2>/dev/null || sudo "$@"
+  fi
+}
+local_image() { docker image inspect --format '{{.Id}}' "$1" 2>/dev/null || true; }
+
+# The server's own health endpoint, asked from inside the container (the
+# host may not have curl). Prints the running version.
+health() {
+  "${DC[@]}" exec -T "$SERVICE" node -e \
+    "fetch('http://localhost:3000/api/health').then(r=>r.json()).then(j=>{if(!j.ok)process.exit(1);console.log(j.version)}).catch(()=>process.exit(1))" \
+    2>/dev/null
+}
+wait_healthy() {
+  for _ in $(seq 1 45); do
+    if v="$(health)"; then echo "$v"; return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+# A consistent copy of the live database, written by the running app's code.
+backup() {
+  "${DC[@]}" exec -T "$SERVICE" node --input-type=module -e \
+    "const m = await import('file://' + process.cwd() + '/server/backup.ts'); console.log(m.backupNow());" 2>/dev/null \
+    | tail -1 | sed "s|^/data|$DIR/data|"
+}
+
+pull_or_explain() {
+  [ "${KV_SKIP_PULL:-0}" = 1 ] && return 0 # CI tests against a locally built image
+  if ! "${DC[@]}" pull -q "$SERVICE" 2>/tmp/kv-pull.err; then
+    cat /tmp/kv-pull.err >&2
+    if grep -qiE "denied|unauthorized|forbidden|not found|manifest unknown" /tmp/kv-pull.err; then
+      cat >&2 <<'EOF'
+
+Couldn't pull the prebuilt image from GHCR. You can either:
+
+  • Build locally from source instead:
+      cd .. && cp -n .env.example .env && docker compose up -d --build
+  • Or, if you're pulling from a private fork/registry, log Docker in:
+      echo <token> | docker login ghcr.io -u <your-github-username> --password-stdin
+
+Then run this command again.
+EOF
+    fi
+    exit 1
+  fi
+}
+
+# The Mac app's installer. CI wraps each build of apps/web-desktop in a tiny
+# image (just /mac.dmg, labelled with its name and version). When its digest
+# changes, copy the .dmg to data/desktop/auto.dmg with auto.json beside it;
+# the app serves it from Settings → Desktop app. This never fails an update:
+# problems are logged (once until they change) and the app carries on.
+desktop_problem() {
+  if [ "${QUIET:-0}" != 1 ] || [ "$(cat "$DESKTOP_ERR_FILE" 2>/dev/null)" != "$1" ]; then
+    echo "$(date '+%F %T') desktop installer not updated: $1 (the app itself is fine)" >&2
+  fi
+  echo "$1" > "$DESKTOP_ERR_FILE"
+}
+desktop_label() { docker image inspect --format "{{index .Config.Labels \"$2\"}}" "$1" 2>/dev/null || true; }
+fetch_desktop() {
+  [ "${KV_SKIP_PULL:-0}" = 1 ] && return 0
+  local img id old name version tmp cid err
+  img="${KV_DESKTOP_IMAGE:-$(env_get KV_DESKTOP_IMAGE)}"; img="${img:-$DESKTOP_IMAGE_DEFAULT}"
+  [ "$img" = off ] && return 0
+  if ! err="$(docker pull -q "$img" 2>&1 >/dev/null)"; then
+    desktop_problem "couldn't pull $img: $(printf '%s\n' "$err" | tail -1)"
+    return 0
+  fi
+  id="$(local_image "$img")"
+  old="$(sed -n 's/.*"digest": *"\([^"]*\)".*/\1/p' data/desktop/auto.json 2>/dev/null || true)"
+  if [ -n "$id" ] && [ "$id" = "$old" ] && [ -f data/desktop/auto.dmg ]; then
+    rm -f "$DESKTOP_ERR_FILE"
+    return 0
+  fi
+  name="$(desktop_label "$img" org.opencontainers.image.title | tr -cd 'A-Za-z0-9._() -')"
+  version="$(desktop_label "$img" org.opencontainers.image.version | tr -cd 'A-Za-z0-9.+-')"
+  tmp="$(mktemp -d "$DIR/.kv-desktop.XXXXXX")"
+  # A scratch image has no command; `create` only needs one named, never runs it.
+  if ! cid="$(docker create "$img" /mac.dmg 2>&1)"; then
+    rm -rf "$tmp"; desktop_problem "couldn't open $img: $cid"; return 0
+  fi
+  if ! err="$(docker cp "$cid:/mac.dmg" "$tmp/auto.dmg" 2>&1)"; then
+    docker rm "$cid" >/dev/null 2>&1 || true
+    rm -rf "$tmp"; desktop_problem "couldn't copy the .dmg out of $img: $err"; return 0
+  fi
+  docker rm "$cid" >/dev/null 2>&1 || true
+  printf '{"name":"%s","version":"%s","digest":"%s","image":"%s","installedAt":%s}\n' \
+    "${name:-KestraVault-Pages-arm64.dmg}" "$version" "$id" "$img" "$(date +%s)" > "$tmp/auto.json"
+  chmod 644 "$tmp/auto.dmg" "$tmp/auto.json"
+  # The .dmg first (renamed into place, so a download in progress keeps the
+  # old file), then the sidecar that names it.
+  if ! { as_owner mkdir -p data/desktop &&
+    as_owner cp "$tmp/auto.dmg" data/desktop/auto.dmg.part &&
+    as_owner mv data/desktop/auto.dmg.part data/desktop/auto.dmg &&
+    as_owner cp "$tmp/auto.json" data/desktop/auto.json; } >/dev/null 2>&1; then
+    rm -rf "$tmp"; desktop_problem "couldn't write to data/desktop"; return 0
+  fi
+  # The app (uid 1000) writes owner uploads here too.
+  as_owner chown -R 1000:1000 data/desktop >/dev/null 2>&1 || true
+  rm -rf "$tmp" "$DESKTOP_ERR_FILE"
+  # The previous build is untagged now; free its space.
+  if [ -n "$old" ] && [ "$old" != "$id" ]; then docker rmi "$old" >/dev/null 2>&1 || true; fi
+  echo "$(date '+%F %T') desktop installer: ${name:-?} (version ${version:-?})"
+}
+
+cmd_install() {
+  command -v docker >/dev/null || die "Docker isn't installed. See https://docs.docker.com/engine/install/"
+  [ -f .env ] || { cp .env.example .env; say "Created .env (edit it any time, then ./kv restart)."; }
+  mkdir -p data
+  # The container runs as the unprivileged `node` user (uid 1000).
+  if rootless; then
+    as_owner chown 1000:1000 data
+  elif [ "$(stat -c %u data 2>/dev/null || stat -f %u data)" != 1000 ]; then
+    chown 1000:1000 data 2>/dev/null || sudo chown 1000:1000 data
+  fi
+  pull_or_explain
+  fetch_desktop
+  "${DC[@]}" up -d
+  v="$(wait_healthy)" || { "${DC[@]}" logs --tail 50 "$SERVICE"; die "the app didn't start (logs above)"; }
+  port="$(env_get PORT)"
+  say "KestraVault $v is running on http://$(hostname):${port:-3000}"
+  say "Next: ./kv auto-update on    (and see README.md for HTTPS with Tailscale)"
+}
+
+cmd_update() {
+  local before after bad
+  before="$(running_image)"
+  pull_or_explain
+  fetch_desktop
+  after="$(local_image "$(ref)")"
+  [ -n "$after" ] || die "couldn't find $(ref) after pulling"
+  if [ "$after" = "$before" ]; then say "Already up to date ($(health || echo '?'))."; return 0; fi
+  bad="$(cat "$BAD_FILE" 2>/dev/null || true)"
+  if [ "$after" = "$bad" ]; then say "Skipping $(ref): that build failed to start before. Waiting for a newer one."; return 0; fi
+
+  if [ -n "$before" ]; then
+    echo "$(date '+%F %T') backup before update: $(backup || echo 'FAILED')"
+    docker tag "$before" "$IMAGE_DEFAULT:previous"
+  fi
+  "${DC[@]}" up -d
+  if v="$(wait_healthy)"; then
+    rm -f "$BAD_FILE"
+    echo "$(date '+%F %T') updated to $v"
+    return 0
+  fi
+
+  echo "$(date '+%F %T') the new build didn't start; rolling back" >&2
+  "${DC[@]}" logs --tail 40 "$SERVICE" >&2 || true
+  echo "$after" > "$BAD_FILE"
+  if [ -n "$before" ]; then
+    KV_TAG=previous KV_IMAGE="$IMAGE_DEFAULT" "${DC[@]}" up -d
+    v="$(wait_healthy)" && echo "$(date '+%F %T') back on $v" >&2
+  fi
+  exit 1
+}
+
+cmd_rollback() {
+  local tag="${1:-}"
+  if [ -z "$tag" ]; then
+    cat <<EOF
+Usage: ./kv rollback sha-<commit>
+
+Pins the app to an earlier build. Build tags are listed under the package's
+versions on GitHub (ghcr.io/ryantl/kestravault-web), one per commit on main.
+Undo with ./kv unpin. To also go back to an earlier copy of your data, see
+./kv restore.
+EOF
+    return 0
+  fi
+  echo "Backup: $(backup || echo 'FAILED')"
+  env_set KV_TAG "$tag"
+  pull_or_explain
+  "${DC[@]}" up -d
+  v="$(wait_healthy)" || die "that build didn't start; ./kv unpin to go back to latest"
+  echo "Pinned to $tag (version $v). Auto-update stays on this tag until ./kv unpin."
+}
+
+cmd_unpin() {
+  env_set KV_TAG latest
+  rm -f "$BAD_FILE"
+  cmd_update
+}
+
+cmd_restore() {
+  local file="${1:-}"
+  if [ -z "$file" ]; then
+    echo "Usage: ./kv restore data/backups/<file>.db"
+    echo "Backups (newest first):"
+    ls -1t data/backups/*.db 2>/dev/null | head -20 || echo "  (none yet)"
+    return 0
+  fi
+  [ -f "$file" ] || die "no such file: $file"
+  echo "Saving the current data first: $(backup || echo 'FAILED')"
+  "${DC[@]}" stop "$SERVICE"
+  as_owner cp "$file" data/kestravault.db.restore
+  as_owner mv data/kestravault.db.restore data/kestravault.db
+  as_owner rm -f data/kestravault.db-wal data/kestravault.db-shm
+  as_owner chown 1000:1000 data/kestravault.db
+  "${DC[@]}" up -d
+  v="$(wait_healthy)" || die "the app didn't start after the restore"
+  echo "Restored $file (running $v)."
+}
+
+cmd_auto_update() {
+  local line="*/5 * * * * cd \"$DIR\" && QUIET=1 ./kv update >> \"$DIR/update.log\" 2>&1 # kestravault-auto-update"
+  local current; current="$(crontab -l 2>/dev/null | grep -v 'kestravault-auto-update' || true)"
+  case "${1:-}" in
+    on)
+      command -v crontab >/dev/null || die "cron isn't installed (apt install cron)"
+      printf '%s\n%s\n' "$current" "$line" | sed '/^$/d' | crontab -
+      echo "Auto-update is on: every 5 minutes this server installs the newest build of main."
+      echo "History: $DIR/update.log"
+      ;;
+    off)
+      printf '%s\n' "$current" | sed '/^$/d' | crontab -
+      echo "Auto-update is off. Update by hand with ./kv update."
+      ;;
+    *)
+      if crontab -l 2>/dev/null | grep -q kestravault-auto-update; then echo "Auto-update: on"; else echo "Auto-update: off"; fi
+      echo "Usage: ./kv auto-update on|off"
+      ;;
+  esac
+}
+
+# Publish only what AI connectors (claude.ai, ChatGPT) and forms shared on the
+# web need, with Tailscale Funnel on its own port. The app keeps using `tailscale serve` for the
+# tailnet; Funnel is switched on per port, so nothing else becomes public.
+# Funnel allows 443, 8443 and 10000. KV_PUBLIC_PORT in .env picks one that
+# nothing else is served on (e.g. 10000 when the app or another service is
+# already on 8443).
+PUBLIC_PORT="$(env_get KV_PUBLIC_PORT)"; PUBLIC_PORT="${PUBLIC_PORT:-8443}"
+PUBLIC_PATHS=(/form /mcp /oauth /.well-known/oauth-protected-resource /.well-known/oauth-authorization-server /.well-known/openid-configuration)
+ts() { tailscale "$@" 2>/dev/null || sudo tailscale "$@"; }
+ts_host() { tailscale status --json 2>/dev/null | sed -n 's/.*"DNSName": *"\([^"]*[^.]\)\.\{0,1\}".*/\1/p' | head -1; }
+# Every `tailscale serve` handler on this machine, one per line: "<port> <path> <target>".
+ts_handlers() {
+  ts serve status 2>/dev/null | awk '
+    /^https:\/\// { split($1, a, "/"); n = split(a[3], hp, ":"); port = (n > 1) ? hp[2] : 443; next }
+    /\|-- / { sub(/.*\|-- /, ""); print port, $1, $NF }'
+}
+is_public_path() { local p; for p in "${PUBLIC_PATHS[@]}"; do [ "$1" = "$p" ] && return 0; done; return 1; }
+
+cmd_public() {
+  local port; port="$(env_get PORT)"; port="${port:-3000}"
+  case "${1:-}" in
+    on)
+      command -v tailscale >/dev/null || die "Tailscale isn't installed"
+      local host="${2:-$(ts_host)}"
+      [ -n "$host" ] || die "couldn't read this machine's Tailscale name; run: ./kv public on <machine>.<tailnet>.ts.net"
+      case "$PUBLIC_PORT" in 443|8443|10000) ;; *) die "KV_PUBLIC_PORT must be 443, 8443 or 10000 (the ports Funnel allows)" ;; esac
+      local handlers; handlers="$(ts_handlers)"
+      # Funnel publishes a whole port, so refuse one that serves anything else
+      # (another app, or this app's own tailnet address).
+      local hp hpath htarget
+      while read -r hp hpath htarget; do
+        [ -n "$hp" ] && [ "$hp" = "$PUBLIC_PORT" ] && ! is_public_path "$hpath" &&
+          die "port $PUBLIC_PORT already serves $hpath ($htarget) on the tailnet, and Funnel would make that public too. Set KV_PUBLIC_PORT in .env to a free Funnel port (443, 8443 or 10000) and run this again."
+      done <<< "$handlers"
+      # Where people open the app on the tailnet, so links in AI answers point there.
+      local app_port; app_port="$(awk -v t1="http://127.0.0.1:$port" -v t2="http://localhost:$port" '$2 == "/" && ($3 == t1 || $3 == t2) { print $1; exit }' <<< "$handlers")"
+      if [ -n "$app_port" ] && [ "$app_port" != 443 ]; then env_set KV_APP_URL "https://$host:$app_port"; else env_set KV_APP_URL ""; fi
+      for p in "${PUBLIC_PATHS[@]}"; do
+        ts funnel --bg --https="$PUBLIC_PORT" --set-path="$p" "http://127.0.0.1:$port$p" >/dev/null ||
+          die "tailscale funnel failed. If it printed a link, open it to allow Funnel for this machine, then run this again."
+      done
+      env_set KV_PUBLIC_URL "https://$host:$PUBLIC_PORT"
+      env_set KV_PUBLIC_FORMS 1
+      "${DC[@]}" up -d --force-recreate >/dev/null && wait_healthy >/dev/null
+      echo "Public for AI connectors (only /mcp and sign-in): https://$host:$PUBLIC_PORT/mcp"
+      echo "Paste that URL into claude.ai or ChatGPT as a custom connector."
+      echo "Public for forms, each only once someone shares it on the web: https://$host:$PUBLIC_PORT/form/…"
+      echo "Turn it off with ./kv public off."
+      ;;
+    off)
+      for p in "${PUBLIC_PATHS[@]}"; do ts funnel --https="$PUBLIC_PORT" --set-path="$p" off >/dev/null 2>&1 || true; done
+      env_set KV_PUBLIC_URL ""
+      env_set KV_PUBLIC_FORMS ""
+      env_set KV_APP_URL ""
+      "${DC[@]}" up -d --force-recreate >/dev/null && wait_healthy >/dev/null
+      echo "Connectors and web forms are offline: nothing is public now. Tailnet access is unchanged."
+      ;;
+    *)
+      local url; url="$(env_get KV_PUBLIC_URL)"
+      if [ -n "$url" ]; then echo "Public for AI connectors: $url/mcp"; else echo "Public for AI connectors: off"; fi
+      if [ -n "$url" ] && [ "$(env_get KV_PUBLIC_FORMS)" = 1 ]; then echo "Forms on the web: $url/form/…"; else echo "Forms on the web: off (./kv public on)"; fi
+      ts funnel status 2>/dev/null || true
+      echo "Usage: ./kv public on [host] | off"
+      ;;
+  esac
+}
+
+# A one-time link that sets a new password: for an owner who's locked out (a
+# member can get one from the owner in Settings → Members instead).
+cmd_reset_password() {
+  local email="${1:-}"
+  [ -n "$email" ] || die "usage: ./kv reset-password <email>"
+  local out
+  out="$("${DC[@]}" exec -T -e "KV_EMAIL=$email" "$SERVICE" node --input-type=module -e \
+    "const a = await import('file://' + process.cwd() + '/server/auth.ts');
+     const u = a.listUsers().find((x) => x.email.toLowerCase() === process.env.KV_EMAIL.trim().toLowerCase());
+     if (!u) { console.log('NOUSER ' + a.listUsers().map((x) => x.email).join(', ')); process.exit(0); }
+     console.log('TOKEN ' + a.createPasswordReset(u.id, null).token);" 2>/dev/null | grep -E '^(TOKEN|NOUSER) ' | tail -1)" ||
+    die "couldn't reach the app. Is it running? (./kv status)"
+  case "$out" in
+    TOKEN\ *)
+      local base; base="$(env_get KV_APP_URL)"
+      echo "Open this link to set a new password for $email (works once, for 24 hours):"
+      if [ -n "$base" ]; then echo "  ${base%/}/reset/${out#TOKEN }"
+      else echo "  https://<your server>/reset/${out#TOKEN }"
+        echo "(use the address you open the app at, such as https://myserver.my-tailnet.ts.net:8443)"; fi
+      ;;
+    NOUSER\ *) die "no account with that email. Accounts: ${out#NOUSER }" ;;
+    *) die "couldn't make a reset link. Is the app running? (./kv status)" ;;
+  esac
+}
+
+cmd_status() {
+  "${DC[@]}" ps
+  echo "Image:   $(ref)"
+  echo "Version: $(health || echo 'not responding')"
+  crontab -l 2>/dev/null | grep -q kestravault-auto-update && echo "Auto-update: on" || echo "Auto-update: off"
+  local mac; mac="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' data/desktop/auto.json 2>/dev/null || true)"
+  [ -f data/desktop/auto.json ] && echo "Desktop app: ${mac:-?} (latest build)" || echo "Desktop app: not fetched yet"
+  [ -f "$DESKTOP_ERR_FILE" ] && echo "  last problem: $(cat "$DESKTOP_ERR_FILE")"
+  [ -n "$(env_get KV_PUBLIC_URL)" ] && echo "AI connectors: $(env_get KV_PUBLIC_URL)/mcp" || echo "AI connectors: off"
+  [ -n "$(env_get KV_PUBLIC_URL)" ] && [ "$(env_get KV_PUBLIC_FORMS)" = 1 ] && echo "Forms on the web: on" || echo "Forms on the web: off"
+  [ -f update.log ] && { echo "Last updates:"; grep -E "updated to|rolling back" update.log | tail -3 | sed 's/^/  /'; }
+  return 0
+}
+
+case "${1:-help}" in
+  install) cmd_install ;;
+  update) cmd_update ;;
+  auto-update) shift; cmd_auto_update "$@" ;;
+  rollback) shift; cmd_rollback "$@" ;;
+  unpin) cmd_unpin ;;
+  backup) echo "Backup written: $(backup)" ;;
+  restore) shift; cmd_restore "$@" ;;
+  public) shift; cmd_public "$@" ;;
+  restart) "${DC[@]}" up -d --force-recreate && wait_healthy >/dev/null && echo "Restarted." ;;
+  status) cmd_status ;;
+  reset-password) shift; cmd_reset_password "$@" ;;
+  logs) "${DC[@]}" logs -f --tail 100 "$SERVICE" ;;
+  *)
+    cat <<'EOF'
+kv: run and update KestraVault web.
+
+  ./kv install             first-time setup: pull the app and start it
+  ./kv auto-update on|off  install the newest build of main every 5 minutes
+                           (and of the Mac app's installer, for Settings → Desktop app)
+  ./kv update              update now (backs up first; rolls back if it fails)
+  ./kv status              what's running, which version, recent updates
+  ./kv logs                follow the app's logs
+  ./kv backup              write a backup to data/backups now
+  ./kv restore [file]      list backups, or restore one
+  ./kv rollback sha-<…>    pin an earlier build;  ./kv unpin  to follow main again
+  ./kv public on|off       let claude.ai / ChatGPT connect, and people outside fill out forms
+                           shared on the web (publishes only /mcp, sign-in and /form)
+  ./kv restart             apply .env changes
+  ./kv reset-password <email>  a one-time link to set a new password (locked-out owner)
+EOF
+    ;;
+esac

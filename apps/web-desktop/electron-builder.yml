@@ -1,0 +1,65 @@
+# electron-builder: turns the shell + the staged workspace server into a macOS
+# installer. Run `pnpm --filter @kestravault/web-desktop dist:mac` on an
+# Apple Silicon Mac (or let the Desktop release workflow do it).
+# Docs: https://www.electron.build/configuration
+appId: com.kestravault.pages
+productName: KestraVault
+copyright: Copyright © 2026 KestraVault contributors
+
+directories:
+  buildResources: build
+  output: dist
+
+# The shell is a handful of plain files; list them instead of excluding.
+# build/ is left out by default, so the window icon is named explicitly.
+files:
+  - main.js
+  - app-cache.js
+  - links.js
+  - preload.cjs
+  - connect.html
+  - package.json
+  - build/icon.png
+  - build/logo.svg
+
+# The local-workspace server (build/stage-web.mjs), outside the asar so
+# Electron-as-Node can run it: main.js reads process.resourcesPath/web.
+# build/after-pack.cjs adds its node_modules.
+extraResources:
+  - from: out/web
+    to: web
+
+asar: true
+publish: null
+
+# The UI is English-only, so ship only Electron's English resources instead of
+# ~45 MB of Chromium translations (native menus and dialogs follow it).
+electronLanguages: [en]
+
+# kestravault-pages://connect?server=… links (Settings → Desktop app on a
+# server) open the app already connected to that server.
+protocols:
+  - name: KestraVault
+    schemes: [kestravault-pages]
+
+mac:
+  category: public.app-category.productivity
+  # arm64 runs on every Apple Silicon Mac (M1 and later).
+  target:
+    - target: dmg
+      arch: arm64
+  artifactName: KestraVault-${version}-${arch}.${ext}
+  # No Apple Developer certificate: build/after-pack.cjs ad-hoc signs the app
+  # so Gatekeeper offers "Open Anyway" instead of calling it damaged.
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  notarize: false
+
+dmg:
+  # No auto-updater reads it.
+  writeUpdateInfo: false
+
+afterPack: build/after-pack.cjs
+# Recompresses the .dmg with LZMA (build/after-artifact.cjs).
+artifactBuildCompleted: build/after-artifact.cjs

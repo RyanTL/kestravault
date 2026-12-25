@@ -1,0 +1,27 @@
+# Self-host KestraVault web on your server:
+#
+#   cd apps/web
+#   cp .env.example .env        # optional: paste CLAUDE_CODE_OAUTH_TOKEN here
+#   docker compose up -d --build
+#
+# Then open http://<your-server>:3000 and create the owner account.
+services:
+  kestravault:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+    image: kestravault-web
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # "true" when served over HTTPS (behind Caddy/Traefik/Tailscale serve).
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+    volumes:
+      - kestravault-data:/data
+
+volumes:
+  kestravault-data:

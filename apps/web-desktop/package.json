@@ -1,0 +1,22 @@
+{
+  "name": "@kestravault/web-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "KestraVault for desktop: an Electron shell for the self-hosted workspace (apps/web). Runs a private local workspace or connects to your server.",
+  "author": "KestraVault contributors",
+  "main": "main.js",
+  "scripts": {
+    "dev": "pnpm --filter @kestravault/web build && electron .",
+    "start": "electron .",
+    "stage-web": "node build/stage-web.mjs",
+    "dist:mac": "node build/stage-web.mjs && pnpm dlx electron-builder@26.15.3 --mac",
+    "lint": "eslint .",
+    "typecheck": "echo 'plain JS with JSDoc — nothing to typecheck'",
+    "test": "node --test \"*.test.js\""
+  },
+  "devDependencies": {
+    "electron": "^43.0.0"
+  }
+}

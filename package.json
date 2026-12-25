@@ -1,0 +1,34 @@
+{
+  "name": "kestravault",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.9.0",
+  "description": "A self-hostable collaborative workspace with block pages, databases, real-time co-editing, and AI on your Claude subscription.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18",
+    "pnpm": ">=9"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "dev": "pnpm --filter @kestravault/web dev",
+    "dev:server": "pnpm --filter @kestravault/web dev:server",
+    "dev:client": "pnpm --filter @kestravault/web dev:client",
+    "dev:desktop": "pnpm --filter @kestravault/web-desktop dev"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.4.2",
+    "turbo": "^2.3.3",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.1"
+  }
+}

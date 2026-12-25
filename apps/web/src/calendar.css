@@ -1,0 +1,215 @@
+/* The date picker (DateCalendar.tsx), laid out */
+.kv-cal {
+  width: 252px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  color: var(--text);
+  user-select: none;
+}
+.kv-cal-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.kv-cal-field {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--bg-hover);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.kv-cal-field.is-active,
+.kv-cal-field:focus-within {
+  box-shadow: inset 0 0 0 1px rgba(35, 131, 226, 0.6), 0 0 0 2px rgba(35, 131, 226, 0.25);
+}
+.kv-cal-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.kv-cal-time {
+  flex: 0 0 82px;
+  border-left: 1px solid var(--border);
+}
+.kv-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px 6px 6px;
+}
+.kv-cal-month {
+  flex: 1;
+  font-weight: 600;
+}
+.kv-cal-today,
+.kv-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.kv-cal-today {
+  padding: 0 6px;
+}
+.kv-cal-nav {
+  width: 24px;
+}
+.kv-cal-today:hover,
+.kv-cal-nav:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+.kv-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 2px;
+}
+.kv-cal-weekday {
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.kv-cal-day {
+  position: relative;
+  height: 32px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.kv-cal-day:hover {
+  background: var(--bg-hover);
+}
+.kv-cal-day.is-other {
+  color: var(--text-faint);
+}
+/* Today: a red circle, as marks it */
+.kv-cal-day.is-today::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #eb5757;
+  z-index: -1;
+}
+.kv-cal-day.is-today {
+  color: #fff;
+  font-weight: 600;
+  isolation: isolate;
+}
+.kv-cal-day.is-in-range {
+  border-radius: 0;
+  background: rgba(35, 131, 226, 0.16);
+}
+.kv-cal-day.is-selected {
+  background: #2383e2;
+  color: #fff;
+}
+.kv-cal-day.is-selected.is-today::before {
+  display: none;
+}
+.kv-cal-day.is-range-start {
+  border-radius: 4px 0 0 4px;
+}
+.kv-cal-day.is-range-end {
+  border-radius: 0 4px 4px 0;
+}
+.kv-cal-sep {
+  height: 1px;
+  margin: 6px -8px;
+  background: var(--border);
+}
+.kv-cal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kv-cal-row:hover {
+  background: var(--bg-hover);
+}
+.kv-cal-row.is-open {
+  background: var(--bg-hover);
+}
+.kv-cal-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-dim);
+}
+.kv-remind-menu .kv-cal-row {
+  width: 100%;
+}
+.kv-remind-menu {
+  position: fixed;
+  z-index: 1;
+  width: 230px;
+  padding: 6px;
+  background: var(--bg-raised);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.kv-cal-clear {
+  color: var(--text-dim);
+}
+.kv-switch {
+  position: relative;
+  width: 26px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--accent-dim);
+  transition: background 0.15s;
+}
+.kv-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+.kv-switch.is-on {
+  background: #2383e2;
+}
+.kv-switch.is-on::after {
+  transform: translateX(12px);
+}

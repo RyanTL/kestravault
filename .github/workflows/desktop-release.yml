@@ -1,0 +1,196 @@
+# KestraVault desktop (apps/web-desktop) macOS installer.
+#
+# Builds the arm64 .dmg (every Apple Silicon Mac, M1 and later) on an Apple
+# Silicon runner and smoke-tests it: arm64 binary, valid ad-hoc signature, and
+# the bundled workspace server starting under the app's own Electron/Node from
+# the mounted .dmg. Every build uploads the .dmg as a workflow artifact.
+# A push to main that changes the shell also publishes it to GHCR as
+# ghcr.io/ryantl/kestravault-desktop (`latest` and `sha-<commit>`): a tiny
+# image holding only /mac.dmg, which apps/web/deploy/kv pulls with the home
+# server's existing ghcr.io login and serves from Settings → Desktop app.
+# Pushing a `desktop-v<version>` tag also creates a DRAFT GitHub Release with
+# the .dmg and its checksum; publishing it stays a manual step.
+name: Desktop release
+
+on:
+  # macOS runner minutes are expensive, so main and pull requests build only
+  # when the shell or this workflow changes (path filters don't apply to tags;
+  # a tag build always tests the full bundle).
+  push:
+    tags: ["desktop-v*"]
+    branches: [main]
+    paths:
+      - "apps/web-desktop/**"
+      - ".github/workflows/desktop-release.yml"
+  pull_request:
+    paths:
+      - "apps/web-desktop/**"
+      - ".github/workflows/desktop-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-14 # Apple Silicon (M1)
+    steps:
+      - uses: actions/checkout@v4
+
+      # electron-builder stamps the version from apps/web-desktop/package.json,
+      # so a tag that disagrees would ship a mislabelled installer.
+      - name: Tag matches package version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#desktop-v}"
+          PKG_VERSION="$(node -p "require('./apps/web-desktop/package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match apps/web-desktop version $PKG_VERSION."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the .dmg
+        run: pnpm --filter @kestravault/web-desktop dist:mac
+
+      - name: Smoke test
+        working-directory: apps/web-desktop/dist
+        run: |
+          set -euo pipefail
+          DMG="$(ls KestraVault-*-arm64.dmg)"
+          MNT="$(mktemp -d)"
+          hdiutil attach "$DMG" -nobrowse -readonly -mountpoint "$MNT"
+          trap 'hdiutil detach "$MNT" -force || true' EXIT
+          APP="$MNT/KestraVault.app"
+          BIN="$APP/Contents/MacOS/KestraVault"
+          WEB="$APP/Contents/Resources/web"
+
+          lipo -archs "$BIN" | grep -qx arm64
+          codesign --verify --deep --strict "$APP"
+          # The app runs this Mac's Claude Code; the SDK's 200 MB copy must stay out.
+          test ! -e "$WEB/node_modules/@anthropic-ai/claude-agent-sdk-darwin-arm64"
+          (cd "$WEB" && ELECTRON_RUN_AS_NODE=1 "$BIN" -e "import('@anthropic-ai/claude-agent-sdk').catch(e => { console.error(e); process.exit(1) })")
+          du -sh "$APP"
+
+          DATA="$(mktemp -d)"
+          ELECTRON_RUN_AS_NODE=1 PORT=3999 HOST=127.0.0.1 DATA_DIR="$DATA" STATIC_DIR="$WEB/dist" NODE_ENV=production \
+            "$BIN" --disable-warning=ExperimentalWarning "$WEB/server/index.ts" > server.log 2>&1 &
+          SERVER=$!
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:3999/api/health && break
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:3999/api/health
+          curl -fsS -o /dev/null http://127.0.0.1:3999/
+          kill "$SERVER"
+          shasum -a 256 "$DMG" > SHA256SUMS.txt
+
+      - name: Server log
+        if: failure()
+        run: cat apps/web-desktop/dist/server.log || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kestravault-pages-mac-arm64
+          path: |
+            apps/web-desktop/dist/KestraVault-*-arm64.dmg
+            apps/web-desktop/dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+  # For the home server. A container image rather than a bare OCI artifact
+  # because the server only has Docker and a read:packages login: `docker
+  # pull` fetches it, `docker cp` takes the .dmg out. COPY-only, so both
+  # platforms build without emulation.
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/ryantl/kestravault-desktop
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kestravault-pages-mac-arm64
+          path: artifacts
+
+      - name: Installer name and version
+        id: v
+        working-directory: artifacts
+        run: |
+          set -euo pipefail
+          DMG="$(ls KestraVault-*-arm64.dmg)"
+          VERSION="${DMG#KestraVault-}"
+          {
+            echo "dmg=$DMG"
+            echo "version=${VERSION%-arm64.dmg}"
+            echo "sha=${GITHUB_SHA::12}"
+          } >> "$GITHUB_OUTPUT"
+          printf 'FROM scratch\nCOPY %s /mac.dmg\n' "$DMG" > Dockerfile
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish
+        uses: docker/build-push-action@v6
+        with:
+          context: artifacts
+          platforms: linux/amd64,linux/arm64
+          provenance: false
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:sha-${{ steps.v.outputs.sha }}
+          labels: |
+            org.opencontainers.image.title=${{ steps.v.outputs.dmg }}
+            org.opencontainers.image.version=${{ steps.v.outputs.version }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: mac
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: kestravault-pages-mac-arm64
+          path: artifacts
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'EOF'
+          KestraVault for macOS, Apple Silicon (M1 and later), macOS 12 or newer.
+
+          **First launch:** this build isn't notarized, so macOS says Apple couldn't verify it. Close that dialog (don't move it to the Trash), then open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+
+          Choose **Connect to a server** and enter your server's URL, or **Local workspace** to keep data on this Mac.
+          EOF
+          gh release create "$GITHUB_REF_NAME" artifacts/* \
+            --repo "$GITHUB_REPOSITORY" --draft \
+            --title "KestraVault desktop ${GITHUB_REF_NAME#desktop-v}" \
+            --notes-file notes.md

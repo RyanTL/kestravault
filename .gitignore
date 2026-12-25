@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnp.*
+.yarn/*
+
+# Build output
+dist/
+build/
+out/
+.next/
+.turbo/
+*.tsbuildinfo
+
+# The desktop shell's icon + logo, which the global `build/` rule above
+# would otherwise ignore.
+!apps/web-desktop/build/
+!apps/web-desktop/build/**
+
+# Env & secrets — never commit keys
+.env
+.env.*
+!.env.example
+*.pem
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local Claude Code / agent config (per-developer: launch.json, worktrees, etc.)
+.claude/
+
+# Reference inspiration screenshots — kept local, not tracked (remove this line to commit them)
+UI-images/
+
+# Secret-sweep output (scripts/secret-sweep.sh) — may contain partial secrets
+gitleaks-report*.json
+
+# Web app (self-hosted) local data
+apps/web/data/
+apps/web/deploy/data/
+apps/web/deploy/.kv-bad-image

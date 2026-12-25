@@ -1,0 +1,19 @@
+# KestraVault web on a home server. Manage it with ./kv (see README.md):
+#
+#   ./kv install         first run
+#   ./kv auto-update on  follow `main` automatically
+#
+# Runs the image CI publishes on every merge to main. Data (the SQLite
+# workspace + automatic backups) lives in ./data next to this file.
+services:
+  kestravault:
+    image: ${KV_IMAGE:-ghcr.io/ryantl/kestravault-web}:${KV_TAG:-latest}
+    container_name: kestravault
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/data

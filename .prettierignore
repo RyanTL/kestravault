@@ -1,0 +1,7 @@
+**/dist/**
+**/build/**
+**/out/**
+**/.turbo/**
+**/node_modules/**
+pnpm-lock.yaml
+

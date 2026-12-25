@@ -1,0 +1,49 @@
+diff --git a/dist/y-prosemirror.cjs b/dist/y-prosemirror.cjs
+index de4d1e6609bba2ffbc2a57048023cdf5bad44b18..901e8510f054c80aac526983a01a319f0dca68d7 100644
+--- a/dist/y-prosemirror.cjs
++++ b/dist/y-prosemirror.cjs
+@@ -331,7 +331,14 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+         relSel.anchor,
+         binding.mapping
+       );
+-      tr.setSelection(prosemirrorState.NodeSelection.create(tr.doc, anchor));
++      // The selected node may be gone (a collaborator deleted it, or its
++      // block moved): select near where it was instead of throwing, which
++      // would leave the view showing stale content.
++      if (anchor !== null) {
++        const $anchor = tr.doc.resolve(math__namespace.min(anchor, tr.doc.content.size));
++        const node = $anchor.nodeAfter;
++        tr.setSelection(node !== null && prosemirrorState.NodeSelection.isSelectable(node) ? new prosemirrorState.NodeSelection($anchor) : prosemirrorState.Selection.near($anchor));
++      }
+     } else {
+       const anchor = relativePositionToAbsolutePosition(
+         binding.doc,
+diff --git a/src/plugins/sync-plugin.js b/src/plugins/sync-plugin.js
+index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..a48ddf5c8c433c97d9cbc571e54209e2ac787e40 100644
+--- a/src/plugins/sync-plugin.js
++++ b/src/plugins/sync-plugin.js
+@@ -4,7 +4,7 @@
+ 
+ import { createMutex } from 'lib0/mutex'
+ import * as PModel from 'prosemirror-model'
+-import { AllSelection, Plugin, TextSelection, NodeSelection } from "prosemirror-state"; // eslint-disable-line
++import { AllSelection, Plugin, Selection, TextSelection, NodeSelection } from "prosemirror-state"; // eslint-disable-line
+ import * as math from 'lib0/math'
+ import * as object from 'lib0/object'
+ import * as set from 'lib0/set'
+@@ -257,7 +257,14 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+         relSel.anchor,
+         binding.mapping
+       )
+-      tr.setSelection(NodeSelection.create(tr.doc, anchor))
++      // The selected node may be gone (a collaborator deleted it, or its
++      // block moved): select near where it was instead of throwing, which
++      // would leave the view showing stale content.
++      if (anchor !== null) {
++        const $anchor = tr.doc.resolve(math.min(anchor, tr.doc.content.size))
++        const node = $anchor.nodeAfter
++        tr.setSelection(node !== null && NodeSelection.isSelectable(node) ? new NodeSelection($anchor) : Selection.near($anchor))
++      }
+     } else {
+       const anchor = relativePositionToAbsolutePosition(
+         binding.doc,

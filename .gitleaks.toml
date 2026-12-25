@@ -1,0 +1,20 @@
+# Gitleaks config: the secret sweep over the full git history.
+# Run locally with scripts/secret-sweep.sh (full git history, report only);
+# CI runs the same scan on every push/PR via .github/workflows/ci.yml.
+title = "KestraVault secret scan"
+
+[extend]
+# Start from gitleaks' built-in ruleset (AWS, GitHub, Anthropic, OpenAI, generic
+# api-key entropy rules, …) and only add allowlist entries below.
+useDefault = true
+
+[allowlist]
+description = "Known non-secrets"
+paths = [
+  # Lockfile integrity hashes trip generic entropy rules.
+  '''pnpm-lock\.yaml''',
+]
+regexes = [
+  # Documentation placeholders like sk-ant-… / sk-or-… (Settings key hints).
+  '''sk-(ant-|or-)?…''',
+]
