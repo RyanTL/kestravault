@@ -5,7 +5,7 @@
 # the bundled workspace server starting under the app's own Electron/Node from
 # the mounted .dmg. Every build uploads the .dmg as a workflow artifact.
 # A push to main that changes the shell also publishes it to GHCR as
-# ghcr.io/ryantl/kestravault-desktop (`latest` and `sha-<commit>`): a tiny
+# ghcr.io/ryantl/kestravault-mac (`latest` and `sha-<commit>`): a tiny
 # image holding only /mac.dmg, which apps/web/deploy/kv pulls with the home
 # server's existing ghcr.io login and serves from Settings → Desktop app.
 # Pushing a `desktop-v<version>` tag also creates a DRAFT GitHub Release with
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   mac:
-    runs-on: macos-14 # Apple Silicon (M1)
+    runs-on: macos-15 # Apple Silicon
     steps:
       - uses: actions/checkout@v4
 
@@ -122,7 +122,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/ryantl/kestravault-desktop
+      IMAGE: ghcr.io/ryantl/kestravault-mac
     steps:
       - uses: actions/download-artifact@v4
         with:

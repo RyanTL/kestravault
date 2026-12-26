@@ -5,9 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 DIR="$(pwd)"
 SERVICE=kestravault
-IMAGE_DEFAULT=ghcr.io/ryantl/kestravault-web
+IMAGE_DEFAULT=ghcr.io/ryantl/kestravault
 BAD_FILE=.kv-bad-image # an image that failed to start; auto-update skips it
-DESKTOP_IMAGE_DEFAULT=ghcr.io/ryantl/kestravault-desktop:latest
+DESKTOP_IMAGE_DEFAULT=ghcr.io/ryantl/kestravault-mac:latest
 DESKTOP_ERR_FILE=.kv-desktop-error # the last installer-fetch problem, logged once
 
 if docker compose version >/dev/null 2>&1; then DC=(docker compose); else DC=(docker-compose); fi
@@ -197,7 +197,7 @@ cmd_rollback() {
 Usage: ./kv rollback sha-<commit>
 
 Pins the app to an earlier build. Build tags are listed under the package's
-versions on GitHub (ghcr.io/ryantl/kestravault-web), one per commit on main.
+versions on GitHub (ghcr.io/ryantl/kestravault), one per commit on main.
 Undo with ./kv unpin. To also go back to an earlier copy of your data, see
 ./kv restore.
 EOF

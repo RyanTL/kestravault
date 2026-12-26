@@ -1,6 +1,6 @@
 # KestraVault web (apps/web) container image.
 #
-# Every push to main publishes ghcr.io/ryantl/kestravault-web with two tags:
+# Every push to main publishes ghcr.io/ryantl/kestravault with two tags:
 # `latest` (what a home server tracks; apps/web/deploy/kv pulls it) and
 # `sha-<commit>` (pin one to roll back), for linux/amd64 and linux/arm64.
 # Pull requests build and smoke-test the image without publishing it, so a
@@ -36,7 +36,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE: ghcr.io/ryantl/kestravault-web
+  IMAGE: ghcr.io/ryantl/kestravault
 
 jobs:
   image:

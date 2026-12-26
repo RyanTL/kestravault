@@ -51,7 +51,7 @@ and every day.
 **Settings → Desktop app** hands out the Mac app ([`apps/web-desktop`](../web-desktop/README.md)).
 It arrives by itself: every change to `apps/web-desktop` on `main` builds the
 `.dmg` in CI (`.github/workflows/desktop-release.yml`) and publishes it to
-GHCR as `ghcr.io/ryantl/kestravault-desktop`, and the server's `deploy/kv`
+GHCR as `ghcr.io/ryantl/kestravault-mac`, and the server's `deploy/kv`
 pulls it on install and every update, dropping it into
 `data/desktop/auto.dmg` with an `auto.json` sidecar (name, version, digest).
 The owner can still upload a `.dmg` there (build it with

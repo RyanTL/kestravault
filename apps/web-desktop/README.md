@@ -37,7 +37,7 @@ in `links.js` (tests: `links.test.js`).
 The `.dmg` gets there by itself: a push to `main` that changes this folder
 runs `.github/workflows/desktop-release.yml`, which builds and smoke-tests it
 on an Apple Silicon runner and publishes it to GHCR as
-`ghcr.io/ryantl/kestravault-desktop:latest` (and `sha-<commit>`). A home
+`ghcr.io/ryantl/kestravault-mac:latest` (and `sha-<commit>`). A home
 server running `apps/web/deploy/kv` pulls that within its next update (about
 5 minutes with auto-update on). So shipping a new version is: bump `version`
 in `package.json`, push to `main`. The owner can still upload a `.dmg` by

@@ -7,7 +7,7 @@
 # workspace + automatic backups) lives in ./data next to this file.
 services:
   kestravault:
-    image: ${KV_IMAGE:-ghcr.io/ryantl/kestravault-web}:${KV_TAG:-latest}
+    image: ${KV_IMAGE:-ghcr.io/ryantl/kestravault}:${KV_TAG:-latest}
     container_name: kestravault
     restart: unless-stopped
     ports:

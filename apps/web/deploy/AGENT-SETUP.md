@@ -74,7 +74,7 @@ cd apps/web/deploy
 
 `./kv install` creates `.env`, prepares `data/` (owned by uid 1000 for the
 unprivileged container user), pulls the public multi-arch image
-`ghcr.io/ryantl/kestravault-web:latest`, starts it, and waits for `/api/health`.
+`ghcr.io/ryantl/kestravault:latest`, starts it, and waits for `/api/health`.
 
 > If pulling from GHCR is blocked or unavailable in this environment, build
 > locally instead: `cd ~/kestravault/apps/web && cp -n .env.example .env && docker compose up -d --build`.

@@ -45,7 +45,7 @@ docker run -d \
   --name kestravault \
   -p 3000:3000 \
   -v kestravault-data:/data \
-  ghcr.io/ryantl/kestravault-web:latest
+  ghcr.io/ryantl/kestravault:latest
 ```
 
 Open **http://localhost:3000**. The first visitor creates the **owner** account

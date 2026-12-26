@@ -106,7 +106,7 @@ Every 5 minutes the server checks for a newer image on `main`:
    to the previous build and skips the failing image.
 
 Each update also fetches the latest macOS desktop installer
-(`ghcr.io/ryantl/kestravault-desktop:latest`) into `data/desktop/auto.dmg` so
+(`ghcr.io/ryantl/kestravault-mac:latest`) into `data/desktop/auto.dmg` so
 **Settings → Desktop app** stays current. Set `KV_DESKTOP_IMAGE=off` in `.env`
 to disable that.
 
