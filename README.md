@@ -1,44 +1,41 @@
 # KestraVault
 
-A self-hostable collaborative workspace for documents, structured databases,
-real-time co-editing, and built-in AI — running on your own machine or home
-server so your notes never live on someone else's cloud.
+**A free, open-source, self-hosted workspace and alternative to Notion.**
 
-## Highlights
+Write in rich blocks, organize structured databases, collaborate in real time, work offline, and bring your own AI (Claude, ChatGPT, or Grok). Run KestraVault privately on your own computer with the desktop app or host it on your home server in a single Docker container. Your data stays in one SQLite file that you own.
 
-- **Block-based documents:** headings, lists, checklists, collapsible toggles,
-  callouts, multi-column layouts, tabs, code blocks, TeX equations, tables with
-  merged cells, synced blocks, interactive buttons, sandboxed HTML widgets,
-  inline `@`-mentions (pages, people, dates with reminders), bookmarks, embeds,
-  and drag-and-drop media.
-- **Structured databases:** typed properties (text, number with currency/percent
-  formats, select, multi-select, status, date ranges, checkbox, person, files &
-  media, URL, email, phone, place, auto-increment IDs, buttons, two-way
-  relations, rollups, and formulas), saved views (**Table, Board, Calendar,
-  Timeline, Gallery, List, Feed, Map, Chart, Dashboard, and Forms**), advanced
-  nested filters, grouping, conditional colors, templates, recurring entries,
-  automations, and **My Tasks**.
-- **Real-time collaboration & offline support:** CRDT co-editing (Yjs) with live
-  cursors, inline comments, suggested edits, page activity history with version
-  restore, private pages, invite links, and full offline reading/editing with
-  automatic sync and lossless `.zip` backup export.
-- **Bring-your-own AI & MCP server:** connect **Claude** (via your Pro/Max
-  subscription token or API key), **ChatGPT**, or **Grok** for inline editing,
-  page/workspace chat with Keep/Undo review, reusable AI skills, scheduled
-  routines, and a built-in **MCP server** (`/mcp`) so external agents (Claude
-  Code, Cursor, ChatGPT, Grok, etc.) can read and update your workspace with
-  your exact permissions.
-- **Desktop & web apps:** run in any modern browser or in the native Electron
-  desktop shell (`apps/web-desktop`) with local-only mode or server sync +
-  offline asset caching.
+![KestraVault workspace with block editor, callouts, mentions, and multi-column layout](docs/screenshots/workspace-page.png)
 
-Full feature breakdown and architecture: [apps/web/README.md](apps/web/README.md).
+---
+
+## Why KestraVault?
+
+- **100% free and self-hosted:** No per-seat fees, no cloud lock-in, and no proprietary SaaS required. Everything runs in a single Node + SQLite container or locally in the desktop app.
+- **Rich block editor:** Headings, lists, checklists, toggles, callouts, multi-column layouts, tabs, code blocks, TeX math, merged tables, synced blocks, interactive buttons, sandboxed HTML widgets, `@`-mentions (pages, people, dates with reminders), bookmarks, embeds, and drag-and-drop media.
+- **Powerful databases:** Typed properties (text, number with currency/percent formats, select, multi-select, status, date ranges, checkbox, person, files & media, URL, email, phone, place, auto-increment IDs, buttons, two-way relations, rollups, and formulas) across **Table, Board, Calendar, Timeline, Gallery, List, Feed, Map, Chart, Dashboard, and Form** views.
+- **Real-time collaboration & offline first:** CRDT co-editing (Yjs) with live cursors, inline comments, suggested edits, page history with one-click restore, private pages, and full offline read/write caching with automatic sync.
+- **Bring-your-own AI & built-in MCP server:** Connect Claude (Pro/Max subscription token or API key), ChatGPT, or Grok for inline editing, workspace chat with Keep/Undo review, reusable skills, and scheduled routines. Connect external agents like Claude Code or Cursor directly via `/mcp`.
+- **Easy migration from Notion:** Export your Notion workspace as HTML or Markdown & CSV and import the `.zip` right from the sidebar.
+
+---
+
+## Screenshots
+
+### Multi-view databases (Dark & Light mode)
+
+Switch any database between Board, Table, Calendar, Timeline, Gallery, List, Feed, Map, Chart, Dashboard, and Form views with per-view filters, sorts, grouping, and column calculations.
+
+![KestraVault Sprint Board view with colored columns and status cards](docs/screenshots/database-board.png)
+
+![KestraVault Table view in light mode with typed columns and footer calculations](docs/screenshots/database-table.png)
 
 ---
 
 ## Quick Start
 
-### 1. Try it locally with Docker (1 minute)
+### Option 1: Try locally with Docker (30 seconds)
+
+Runs on both `linux/amd64` and `linux/arm64` (x86-64 PCs, Apple Silicon Macs, Raspberry Pi 4/5):
 
 ```bash
 docker run -d \
@@ -48,18 +45,23 @@ docker run -d \
   ghcr.io/ryantl/kestravault:latest
 ```
 
-Open **http://localhost:3000**. The first visitor creates the **owner** account
-and names the workspace. Works on both `linux/amd64` and `linux/arm64`.
+Open **http://localhost:3000**. The first visitor creates the **owner** account and names the workspace.
 
-> Or build directly from source with Docker Compose:
-> ```bash
-> git clone https://github.com/RyanTL/kestravault.git
-> cd kestravault/apps/web
-> cp .env.example .env
-> docker compose up -d --build
-> ```
+<details>
+<summary>Or build locally from source with Docker Compose</summary>
 
-### 2. Run on your home server (auto-updates + backups)
+```bash
+git clone https://github.com/RyanTL/kestravault.git
+cd kestravault/apps/web
+cp .env.example .env
+docker compose up -d --build
+```
+
+</details>
+
+### Option 2: Run on your home server (recommended for daily use)
+
+The deploy kit includes automatic SQLite backups before every update, health-checked rollbacks, optional auto-updates, and one-command Tailscale HTTPS:
 
 ```bash
 git clone https://github.com/RyanTL/kestravault.git
@@ -68,19 +70,15 @@ cd kestravault/apps/web/deploy
 ./kv auto-update on
 ```
 
-`./kv` manages Docker Compose, automatic SQLite backups before every update,
-health-checked rollbacks, and optional Tailscale HTTPS / Funnel setup.
+Want an AI agent to handle server setup for you? Start Claude Code (or another coding agent) on your server and tell it:
 
-Prefer letting an AI agent set up your server? Run Claude Code (or another
-agent) on the server and ask it to *"set up KestraVault following
-`apps/web/deploy/AGENT-SETUP.md`"*.
+> *"Set up KestraVault following `apps/web/deploy/AGENT-SETUP.md`."*
 
-Full home-server guide (HTTPS, Tailscale or reverse proxy, connecting AI,
-backups, restore, rollback): [apps/web/deploy/README.md](apps/web/deploy/README.md).
+See the full home-server guide (Tailscale HTTPS, Caddy/Nginx/Traefik reverse proxy, backups, restore, rollback) in [apps/web/deploy/README.md](apps/web/deploy/README.md).
 
-### 3. Run locally on your computer (Desktop app or Web)
+### Option 3: Run on your computer (Desktop app or Web)
 
-Requires **Node ≥ 22.18** and **pnpm ≥ 9**.
+Requires **Node >= 22.18** and **pnpm >= 9**.
 
 ```bash
 git clone https://github.com/RyanTL/kestravault.git
@@ -92,51 +90,69 @@ pnpm install
   ```bash
   pnpm dev:desktop
   ```
-  Choose **Local workspace** to run everything privately on your machine (no
-  Docker or external database required), or **Connect to a server** to join a
-  self-hosted instance.
+  Choose **Local workspace** to keep everything private on your computer with zero Docker or server setup, or **Connect to a server** to sync with your home server (with offline asset caching).
 - **Web app in dev mode:**
   ```bash
-  pnpm dev            # starts API + collab (:3000) and web client (:5173)
+  pnpm dev
   ```
-  (Or run `pnpm dev:server` and `pnpm dev:client` in separate terminals.)
-- **macOS installer (`.dmg`):**
+  Starts the API + collaboration server on `:3000` and the web client on `:5173`.
+- **Build the macOS `.dmg` installer:**
   ```bash
   pnpm --filter @kestravault/web-desktop dist:mac
   ```
-  See [apps/web-desktop/README.md](apps/web-desktop/README.md) for packaging and
-  offline caching details.
+  See [apps/web-desktop/README.md](apps/web-desktop/README.md) for desktop app details.
 
 ---
 
-## Connecting AI (Optional)
+## Migrate from Notion
 
-KestraVault works completely without AI. When you're ready to enable it, open
-**Settings → AI → Models**:
+Moving your workspace from Notion takes a few minutes and stays completely local between your browser and your server:
 
-- **Claude:** run `claude setup-token` on a machine with Claude Code installed
-  and paste the token, or set `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`.
-  In desktop **Local workspace** mode, your existing `claude /login` session
-  works automatically.
-- **ChatGPT / Grok:** paste an OpenAI or xAI API key (or sign in to Grok) in
-  Settings, or set `OPENAI_API_KEY` / `XAI_API_KEY`.
+1. **Export from Notion:**
+   - For a whole workspace: open **Settings -> General -> Export all workspace content**.
+   - For a single page and its sub-pages: click **`...` -> Export** on the page.
+   - Choose **HTML** (recommended for best formatting fidelity) or **Markdown & CSV**, and turn on **Include subpages**.
+2. **Import into KestraVault:**
+   - Click **Import** in KestraVault's sidebar.
+   - Select the downloaded `.zip` file (if Notion split a large workspace into multiple parts, select all parts together).
+3. **Review your pages:**
+   - Pages, nested sub-pages, icons, covers, callouts, toggles, checklists, code blocks, equations, tables, images, and databases (with typed columns, colored select options, sorts, files, IDs, and relations between imported databases) are imported together in one transaction.
 
-No AI model is given shell or filesystem access — built-in AI only sees the
-workspace tools you have permission to use.
+You can also export your entire KestraVault workspace at any time as Markdown + CSV + a lossless backup `.zip` from **Settings -> General -> Export notes from this device**.
+
+---
+
+## Connect AI & MCP Agents (Optional)
+
+KestraVault works completely offline and without AI. Whenever you want AI features, open **Settings -> AI -> Models**:
+
+- **Claude (Pro/Max subscription or API key):** Run `claude setup-token` on any computer with Claude Code installed and paste the token, or set `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`. In desktop **Local workspace** mode, your existing `claude /login` session works automatically.
+- **ChatGPT & Grok:** Paste an OpenAI or xAI API key (or sign in with Grok) in Settings, or set `OPENAI_API_KEY` / `XAI_API_KEY`.
+- **MCP Server (`/mcp`):** Create an API token under **Settings -> AI -> MCP server** to let external agents (Claude Code, Cursor, Windsurf, ChatGPT, Grok) search, read, and edit pages using your exact workspace permissions.
+
+Built-in AI never gets shell or filesystem tools; it only calls workspace tools on your behalf.
 
 ---
 
 ## Project Layout
 
-| Path | What |
+| Path | Description |
 | --- | --- |
 | `apps/web` | Web client (React + BlockNote) and server (Node, Hono, Hocuspocus/Yjs, built-in `node:sqlite`) |
-| `apps/web/deploy` | Home-server deployment kit (`compose.yml`, `./kv` CLI, agent setup runbook) |
+| `apps/web/deploy` | Home-server deployment kit (`compose.yml`, `./kv` CLI, and `AGENT-SETUP.md`) |
 | `apps/web-desktop` | Cross-platform Electron desktop app (local mode + self-hosted server shell) |
+| `docs/screenshots` | Application screenshots |
+
+More documentation:
+- Full feature reference & architecture: [apps/web/README.md](apps/web/README.md)
+- Developer guide & recipes: [apps/web/DEVELOPING.md](apps/web/DEVELOPING.md)
+- Home-server guide: [apps/web/deploy/README.md](apps/web/deploy/README.md)
+
+---
 
 ## Contributing
 
-Contributions are welcome! Run the verification suite before opening a PR:
+Contributions from humans and AI agents are welcome. Before opening a pull request, run:
 
 ```bash
 pnpm typecheck
@@ -144,12 +160,11 @@ pnpm lint
 pnpm test
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), and
-[apps/web/DEVELOPING.md](apps/web/DEVELOPING.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for guidelines.
 
 ## Security
 
-Please report security issues privately — see [SECURITY.md](SECURITY.md).
+Please report vulnerabilities privately. See [SECURITY.md](SECURITY.md).
 
 ## License
 
