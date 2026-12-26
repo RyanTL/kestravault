@@ -1,0 +1,13 @@
+# Default code owner across the repository.
+* @RyanTL
+
+# Security-critical and rollback-critical paths.
+/apps/web/server/auth.ts @RyanTL
+/apps/web/server/oauth.ts @RyanTL
+/apps/web/server/oauth-http.ts @RyanTL
+/apps/web/server/ai.ts @RyanTL
+/apps/web/server/ai-tools.ts @RyanTL
+/apps/web/server/db.ts @RyanTL
+/apps/web/server/mcp.ts @RyanTL
+/.github/workflows/ @RyanTL
+/scripts/check-invariants.mjs @RyanTL

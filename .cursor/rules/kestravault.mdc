@@ -1,0 +1,19 @@
+---
+description: KestraVault core rules and verification contract (always applied)
+alwaysApply: true
+---
+
+Read `AGENTS.md` at the repository root before making edits — it is the single source of truth.
+When editing a specific package, also read its scoped `AGENTS.md` (`apps/web/AGENTS.md`,
+`apps/web-desktop/AGENTS.md`) and any applicable skill in `.agents/skills/`.
+
+Key verification commands:
+- `pnpm check` (typecheck, lint, test, architectural invariant checks)
+- `pnpm smoke` (disposable local server boot + health/auth/MCP smoke check)
+
+Never violate these invariants:
+- Additive SQLite schema only (`apps/web/server/db.ts`).
+- Server-side permission enforcement on HTTP routes, `/collab` WS, and `/mcp`.
+- Built-in AI stays sandboxed to workspace tools only (`apps/web/server/ai-tools.ts`).
+- Node native TS (`erasableSyntaxOnly`, explicit `.ts` extensions on server/shared relative imports).
+- Stage files by name (never `git add -A`); use Conventional Commits.

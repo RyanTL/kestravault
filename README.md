@@ -141,10 +141,14 @@ Built-in AI never gets shell or filesystem tools; it only calls workspace tools 
 | `apps/web` | Web client (React + BlockNote) and server (Node, Hono, Hocuspocus/Yjs, built-in `node:sqlite`) |
 | `apps/web/deploy` | Home-server deployment kit (`compose.yml`, `./kv` CLI, and `AGENT-SETUP.md`) |
 | `apps/web-desktop` | Cross-platform Electron desktop app (local mode + self-hosted server shell) |
+| `.agents/skills` | Repo-local agent skills for repeatable engineering workflows |
+| `docs/ARCHITECTURE.md` | System architecture, invariants, and module map |
 | `docs/screenshots` | Application screenshots |
 
 More documentation:
-- Full feature reference & architecture: [apps/web/README.md](apps/web/README.md)
+- Architecture & invariants: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Agent index: [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt)
+- Full feature reference & MCP catalog: [apps/web/README.md](apps/web/README.md)
 - Developer guide & recipes: [apps/web/DEVELOPING.md](apps/web/DEVELOPING.md)
 - Home-server guide: [apps/web/deploy/README.md](apps/web/deploy/README.md)
 
@@ -155,9 +159,8 @@ More documentation:
 Contributions from humans and AI agents are welcome. Before opening a pull request, run:
 
 ```bash
-pnpm typecheck
-pnpm lint
-pnpm test
+pnpm check          # typecheck, lint, test, and architectural invariant checks
+pnpm smoke          # disposable local server boot + health/auth/MCP smoke test
 ```
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for guidelines.

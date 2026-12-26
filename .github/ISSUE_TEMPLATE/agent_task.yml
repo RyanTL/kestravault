@@ -1,0 +1,54 @@
+name: Agent-ready task
+description: A self-contained, well-scoped engineering spec ready for an autonomous coding agent.
+title: "task: "
+labels: ["agent-ready"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to specify self-contained work that an AI coding agent
+        can pick up, implement, verify with `pnpm check && pnpm smoke`, and submit cleanly.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal & context
+      description: What is the objective and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Affected areas / likely files
+      description: Which packages, modules, or endpoints are involved?
+      placeholder: |
+        - `apps/web/server/...`
+        - `apps/web/src/...`
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Objective, testable conditions that define "done".
+      placeholder: |
+        - [ ] …
+        - [ ] Unit/integration tests added covering happy path and permission/edge cases
+        - [ ] Docs updated if behavior or MCP tools changed
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints & non-goals
+      description: Explicit boundaries, invariants to watch, or things NOT to change.
+      placeholder: |
+        - Additive SQLite schema only
+        - Keep diff scoped; no unrelated refactors
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification commands
+      description: Commands that must pass before opening a PR.
+      value: |
+        ```bash
+        pnpm check
+        pnpm smoke
+        ```

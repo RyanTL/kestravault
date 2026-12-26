@@ -1,0 +1,37 @@
+# KestraVault
+
+> Free, open-source, self-hostable collaborative workspace with block pages, typed databases, real-time Yjs co-editing, offline sync, bring-your-own AI (Claude, ChatGPT, Grok), and a built-in MCP server.
+
+## Start Here (For AI Agents & Contributors)
+
+- [AGENTS.md](AGENTS.md): Single source of truth for engineering rules, commands, invariants, and workflow.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): System diagram, storage/permission/AI/offline invariants, and key entry points.
+- [CONTRIBUTING.md](CONTRIBUTING.md): Contribution standards for humans and AI agents.
+- [SECURITY.md](SECURITY.md): Security model and private vulnerability reporting.
+
+## Scoped Package Guides
+
+- [apps/web/AGENTS.md](apps/web/AGENTS.md): Web client, Node server, SQLite, Yjs, MCP, and offline sync rules.
+- [apps/web/DEVELOPING.md](apps/web/DEVELOPING.md): Practical development setup and step-by-step code recipes.
+- [apps/web/README.md](apps/web/README.md): Full product feature reference and MCP tool catalog.
+- [apps/web-desktop/AGENTS.md](apps/web-desktop/AGENTS.md): Electron desktop shell rules and security invariants.
+- [apps/web-desktop/README.md](apps/web-desktop/README.md): Desktop app architecture, offline cache, and macOS packaging.
+
+## Deployment & Server Operations
+
+- [apps/web/deploy/AGENT-SETUP.md](apps/web/deploy/AGENT-SETUP.md): Step-by-step agent runbook for setting up and maintaining a home server.
+- [apps/web/deploy/README.md](apps/web/deploy/README.md): Human deployment guide (`./kv`, Tailscale HTTPS, backups, restore, rollback).
+
+## Repo-Local Agent Skills
+
+- [.agents/skills/verify-and-ship/SKILL.md](.agents/skills/verify-and-ship/SKILL.md): Full verification loop (`pnpm check`, `pnpm smoke`), audit, and PR checklist.
+- [.agents/skills/add-mcp-tool/SKILL.md](.agents/skills/add-mcp-tool/SKILL.md): Adding or modifying an MCP tool with AI chat, undo, test, and README parity.
+- [.agents/skills/add-db-migration/SKILL.md](.agents/skills/add-db-migration/SKILL.md): Writing rollback-safe additive SQLite schema changes.
+- [.agents/skills/add-database-feature/SKILL.md](.agents/skills/add-database-feature/SKILL.md): Adding database property types or view types across shared, server, MCP, and client.
+- [.agents/skills/review-pr/SKILL.md](.agents/skills/review-pr/SKILL.md): Agent-led PR & diff review rubric covering security, permissions, and invariants.
+
+## Verification Scripts
+
+- [scripts/check-invariants.mjs](scripts/check-invariants.mjs): Fast deterministic architectural & security invariant checks (`pnpm check:invariants`).
+- [scripts/smoke-local.mjs](scripts/smoke-local.mjs): Disposable local server boot + health/auth/MCP smoke test (`pnpm smoke`).
+- [scripts/secret-sweep.sh](scripts/secret-sweep.sh): Full git-history gitleaks secret scan.

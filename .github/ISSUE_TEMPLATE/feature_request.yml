@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Before filing, check [apps/web/README.md](../blob/main/apps/web/README.md)
-        and the open issues in case it's already supported or planned.
+        Before filing, check the "Known limits" in [apps/web/README.md](../blob/main/apps/web/README.md)
+        and open issues in case it's already planned.
   - type: textarea
     id: problem
     attributes:
@@ -19,11 +19,15 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: What would you like to happen?
+      label: Desired behavior & acceptance criteria
+      description: Concrete behavior that defines "done" (helps both human and AI implementers).
+      placeholder: |
+        - …
+        - Works on desktop, mobile, and over MCP (if applicable)
     validations:
       required: true
   - type: textarea
-    id: alternatives
+    id: constraints
     attributes:
-      label: Alternatives you've considered
-      description: Workarounds you use today, or other apps that do this well.
+      label: Constraints, out of scope, or alternatives considered
+      description: What should explicitly stay out of scope, or workarounds you use today?

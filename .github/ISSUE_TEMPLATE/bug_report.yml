@@ -6,17 +6,28 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report! A minute of detail here usually saves a round-trip later.
-        (Security vulnerabilities: please **don't** open an issue — see [SECURITY.md](../blob/main/SECURITY.md).)
+        Thanks for the report! Clear reproduction steps and expected behavior help
+        maintainers and coding agents diagnose and fix issues quickly.
+        (Security vulnerabilities: please **don't** open a public issue — see [SECURITY.md](../blob/main/SECURITY.md).)
   - type: textarea
     id: what-happened
     attributes:
-      label: What happened?
-      description: What did you do, what did you expect, and what happened instead?
+      label: Steps to reproduce & actual behavior
+      description: What did you do, and what happened instead?
       placeholder: |
         1. Open a page with …
         2. Click …
-        3. Expected …, but got …
+        3. Observed: …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior & acceptance criteria
+      description: What should happen instead? How can a fix be verified?
+      placeholder: |
+        - Expected: …
+        - Verification: …
     validations:
       required: true
   - type: input
@@ -30,12 +41,12 @@ body:
   - type: dropdown
     id: os
     attributes:
-      label: Operating system
+      label: Operating system / platform
       options:
         - macOS (Apple Silicon)
         - macOS (Intel)
-        - Windows
         - Linux
+        - Windows
     validations:
       required: true
   - type: dropdown
@@ -43,9 +54,9 @@ body:
     attributes:
       label: How are you running it?
       options:
-        - Home server (apps/web/deploy)
-        - Docker (standalone container / compose)
+        - Docker / home server (apps/web/deploy)
         - Desktop app, local workspace
+        - Desktop app, connected to server
         - From source (pnpm dev / dev:desktop)
     validations:
       required: true
@@ -57,12 +68,13 @@ body:
         - Not AI-related
         - Claude subscription token
         - Anthropic API key
-        - OpenAI (ChatGPT) API key
-        - xAI (Grok) plan or API key
+        - ChatGPT (OpenAI API key)
+        - Grok (plan sign-in or API key)
+        - External MCP client
   - type: textarea
     id: logs
     attributes:
       label: Logs / screenshots
       description: |
-        Server logs (`./kv logs`), the browser console, or a screenshot.
-        **Never paste API keys.**
+        Server logs (`./kv logs`), browser console, or screenshots.
+        **Never paste API keys or tokens.**
