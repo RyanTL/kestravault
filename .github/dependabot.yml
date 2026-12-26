@@ -1,10 +1,14 @@
+# Keep GitHub Actions pinned and up to date with at most one grouped PR per month.
+# npm/pnpm dependencies are intentionally excluded here: Dependabot's pnpm lockfile
+# updates split `prosemirror-model` across multiple versions (breaking BlockNote),
+# so dependency upgrades are handled intentionally with `pnpm update` + `pnpm check`.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 1
     labels:
       - "dependencies"
     commit-message:
@@ -13,18 +17,3 @@ updates:
       actions:
         patterns:
           - "*"
-
-  - package-ecosystem: "npm"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    labels:
-      - "dependencies"
-    commit-message:
-      prefix: "chore(deps)"
-    groups:
-      minor-and-patch:
-        update-types:
-          - "minor"
-          - "patch"
